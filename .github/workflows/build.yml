@@ -15,41 +15,28 @@ jobs:
       - name: Build ISO
         run: |
           docker run --privileged -v $(pwd):/workspace archlinux:latest /bin/bash -c "
-            # 1. Добавляем ключи и репозиторий Chaotic-AUR (для установщика)
-            pacman-key --init
-            pacman-key --recv-key 3056513887B78AEB --keyserver keyserver.ubuntu.com
-            pacman-key --lsign-key 3056513887B78AEB
-            pacman -U --noconfirm 'https://cdn-mirror.chaotic.cx/chaotic-aur/chaotic-keyring.pkg.tar.zst'
-            pacman -U --noconfirm 'https://cdn-mirror.chaotic.cx/chaotic-aur/chaotic-mirrorlist.pkg.tar.zst'
-            
-            echo -e '\n[chaotic-aur]\nInclude = /etc/pacman.d/chaotic-mirrorlist' >> /etc/pacman.conf
-            
-            # 2. Обновляем базу и ставим инструменты сборки
+            # 1. Только официальные репозитории
             pacman -Syu --noconfirm
             pacman -S --noconfirm archiso git
             
-            # 3. Подготовка структуры
+            # 2. Структура
             mkdir -p /workspace/dists
             cp -r /usr/share/archiso/configs/releng/* /workspace/dists/
             
-            # 4. СПИСОК ПРОГРАММ (С графическим установщиком)
-            # calamares — это и есть установщик как в Mint
-            echo -e 'plasma-desktop\ndolphin\nkonsole\nfirefox\nnetworkmanager\nsddm\ncalamares\ncalamares-config-archiso' >> /workspace/dists/packages.x86_64
+            # 3. Список софта: KDE и сам установщик archinstall
+            # Добавили gparted на случай, если захочешь поменять разделы вручную
+            echo -e 'plasma-desktop\ndolphin\nkonsole\nfirefox\nnetworkmanager\nsddm\ngparted\narchinstall' >> /workspace/dists/packages.x86_64
             
-            # 5. Настройка Мак-стиля (Кнопки слева)
+            # 4. Настройка кнопок macOS (для установленной системы)
             mkdir -p /workspace/dists/airootfs/etc/skel/.config
             echo -e '[org.kde.kdecoration2]\nButtonsOnLeft=XIA\nButtonsOnRight=\nThemeName=Breeze' > /workspace/dists/airootfs/etc/skel/.config/kwinrc
-            
-            # 6. Автозапуск установщика при старте
-            mkdir -p /workspace/dists/airootfs/etc/skel/.config/autostart
-            echo -e '[Desktop Entry]\nType=Application\nName=Install OS\nExec=sudo calamares\nIcon=install\nTerminal=false' > /workspace/dists/airootfs/etc/skel/.config/autostart/install.desktop
 
-            # 7. СБОРКА
+            # 5. Сборка
             mkarchiso -v -w /workspace/work -o /workspace/out /workspace/dists
           "
 
       - name: Upload ISO
         uses: actions/upload-artifact@v4
         with:
-          name: Dists-OS-With-Installer
+          name: Dists-OS-EasyInstall
           path: out/*.iso
