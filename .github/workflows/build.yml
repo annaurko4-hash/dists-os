@@ -1,0 +1,51 @@
+name: Build Dists OS
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Free Disk Space
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
+          
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Build ISO
+        run: |
+          docker run --privileged -v $(pwd):/workspace archlinux:latest /bin/bash -c "
+            # 1. ВКЛЮЧАЕМ STEAM И CALAMARES (репозитории)
+            echo -e '\n[multilib]\nInclude = /etc/pacman.d/mirrorlist' >> /etc/pacman.conf
+            echo -e '\n[arcolinux_repo]\nSigLevel = PackageOptional\nServer = https://mirror.arcolinux.com/repo/\$arch' >> /etc/pacman.conf
+            
+            pacman -Syu --noconfirm && pacman -S --noconfirm archiso git
+            
+            # 2. Создаем структуру
+            mkdir -p /workspace/dists
+            cp -r /usr/share/archiso/configs/releng/* /workspace/dists/
+            
+            # 3. УСТАНАВЛИВАЕМ ВСЁ (теперь он их найдет)
+            # Заменили latte-dock на plank (он стабильнее для закоса под Мак)
+            echo -e 'plasma-desktop\ndolphin\nkonsole\nfirefox\nnetworkmanager\nsddm\nsteam\nplank\ncalamares-git' >> /workspace/dists/packages.x86_64
+            
+            # 4. НАСТРОЙКИ МАКОС
+            mkdir -p /workspace/dists/airootfs/etc/skel/.config/autostart
+            # Кнопки слева
+            echo -e '[org.kde.kdecoration2]\nButtonsOnLeft=XIA\nButtonsOnRight=\nThemeName=Breeze' > /workspace/dists/airootfs/etc/skel/.config/kwinrc
+            # Док-панель снизу (Plank)
+            echo -e '[Desktop Entry]\nExec=plank\nName=Plank\nType=Application' > /workspace/dists/airootfs/etc/skel/.config/autostart/plank.desktop
+            # Ярлык установки на стол
+            mkdir -p /workspace/dists/airootfs/etc/skel/Desktop
+            echo -e '[Desktop Entry]\nName=Install Dists OS\nExec=sudo calamares\nIcon=install\nType=Application' > /workspace/dists/airootfs/etc/skel/Desktop/install.desktop
+            chmod +x /workspace/dists/airootfs/etc/skel/Desktop/install.desktop
+
+            # 5. Сборка
+            mkarchiso -v -w /workspace/work -o /workspace/out /workspace/dists
+          "
+
+      - name: Upload ISO
+        uses: actions/upload-artifact@v4
+        with:
+          name: Dists-OS-Final
+          path: out/*.iso
