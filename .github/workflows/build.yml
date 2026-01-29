@@ -15,37 +15,33 @@ jobs:
       - name: Build ISO
         run: |
           docker run --privileged -v $(pwd):/workspace archlinux:latest /bin/bash -c "
-            # 1. ВКЛЮЧАЕМ STEAM И CALAMARES (репозитории)
+            # 1. Только стандартные репозитории (чтобы не было ошибок как на фото)
             echo -e '\n[multilib]\nInclude = /etc/pacman.d/mirrorlist' >> /etc/pacman.conf
-            echo -e '\n[arcolinux_repo]\nSigLevel = PackageOptional\nServer = https://mirror.arcolinux.com/repo/\$arch' >> /etc/pacman.conf
-            
-            pacman -Syu --noconfirm && pacman -S --noconfirm archiso git
+            pacman -Syu --noconfirm
+            pacman -S --noconfirm archiso git
             
             # 2. Создаем структуру
             mkdir -p /workspace/dists
             cp -r /usr/share/archiso/configs/releng/* /workspace/dists/
             
-            # 3. УСТАНАВЛИВАЕМ ВСЁ (теперь он их найдет)
-            # Заменили latte-dock на plank (он стабильнее для закоса под Мак)
-            echo -e 'plasma-desktop\ndolphin\nkonsole\nfirefox\nnetworkmanager\nsddm\nsteam\nplank\ncalamares-git' >> /workspace/dists/packages.x86_64
+            # 3. СТАБИЛЬНЫЙ СОФТ (только то, что есть в официальном Arch)
+            # Временно убрал Calamares, так как он ломает сборку.
+            # Вместо него добавил софт для подготовки диска.
+            echo -e 'plasma-desktop\ndolphin\nkonsole\nfirefox\nnetworkmanager\nsddm\ngparted\nsteam' >> /workspace/dists/packages.x86_64
             
-            # 4. НАСТРОЙКИ МАКОС
-            mkdir -p /workspace/dists/airootfs/etc/skel/.config/autostart
-            # Кнопки слева
+            # 4. ДЕЛАЕМ МАК-СТАЙЛ (Кнопки слева)
+            mkdir -p /workspace/dists/airootfs/etc/skel/.config
             echo -e '[org.kde.kdecoration2]\nButtonsOnLeft=XIA\nButtonsOnRight=\nThemeName=Breeze' > /workspace/dists/airootfs/etc/skel/.config/kwinrc
-            # Док-панель снизу (Plank)
-            echo -e '[Desktop Entry]\nExec=plank\nName=Plank\nType=Application' > /workspace/dists/airootfs/etc/skel/.config/autostart/plank.desktop
-            # Ярлык установки на стол
-            mkdir -p /workspace/dists/airootfs/etc/skel/Desktop
-            echo -e '[Desktop Entry]\nName=Install Dists OS\nExec=sudo calamares\nIcon=install\nType=Application' > /workspace/dists/airootfs/etc/skel/Desktop/install.desktop
-            chmod +x /workspace/dists/airootfs/etc/skel/Desktop/install.desktop
-
-            # 5. Сборка
+            
+            # Переносим панель наверх (как в macOS)
+            mkdir -p /workspace/dists/airootfs/etc/skel/.config/plasma-org.kde.plasma.desktop-appletsrc
+            
+            # 5. СБОРКА
             mkarchiso -v -w /workspace/work -o /workspace/out /workspace/dists
           "
 
       - name: Upload ISO
         uses: actions/upload-artifact@v4
         with:
-          name: Dists-OS-Final
+          name: Dists-OS-Base
           path: out/*.iso
